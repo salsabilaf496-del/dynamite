@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Ninja vs Pirate — Gold Train Challenge</title>
+<style>
+:root{--ink:#17233d;--cream:#fff4d8;--pink:#ff8ca8;--blue:#70c8e8;--gold:#ffd166}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#18243d;color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,sans-serif;touch-action:none}
+#wrap{position:relative;width:100%;height:100%;display:grid;place-items:center;background:linear-gradient(#9bdcf0,#f6dca7)}
+canvas{display:block;width:min(100vw,160vh);height:min(62.5vw,100vh);max-width:100vw;max-height:100vh;image-rendering:pixelated;border:4px solid #263454;border-radius:12px;box-shadow:0 12px 35px #07142b88;background:#b5e5df}
+.panel{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:#17233dbb}
+.card{width:min(560px,94vw);max-height:92%;overflow:auto;background:var(--cream);border:4px solid #263454;border-radius:18px;padding:22px;box-shadow:8px 8px 0 #263454;text-align:center}
+h1{margin:0 0 8px;font-size:clamp(25px,5vw,44px);line-height:1.05;color:#263454;text-shadow:2px 2px #ffd166}
+h2{margin:4px 0 12px;color:#263454}p{line-height:1.45}.sub{font-weight:700;color:#61708a}
+button{border:3px solid #263454;background:#ffd166;color:#263454;border-radius:12px;padding:11px 17px;font-weight:900;font-size:15px;box-shadow:3px 3px 0 #263454;cursor:pointer;margin:5px}
+button.secondary{background:#b7e9ef}button.pink{background:#ffadc0}button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #263454}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+#hud{position:absolute;inset:0;pointer-events:none;display:none}
+.pill{position:absolute;top:10px;background:#fff4ddee;border:3px solid #263454;border-radius:10px;padding:7px 11px;font-weight:900;box-shadow:3px 3px 0 #263454}
+#timer{left:12px;font-size:20px}#holder{right:12px}#progress{left:50%;transform:translateX(-50%);top:57px}
+#pause{position:absolute;right:12px;bottom:12px;pointer-events:auto}
+#action{position:absolute;right:18px;bottom:75px;pointer-events:auto;background:#ffadc0}
+#joy{position:absolute;left:18px;bottom:20px;width:116px;height:116px;border:3px solid #263454;border-radius:50%;background:#fff4d899;pointer-events:auto}
+#knob{position:absolute;width:44px;height:44px;left:33px;top:33px;border-radius:50%;background:#70c8e8;border:3px solid #263454}
+#hint{position:absolute;left:50%;bottom:15px;transform:translateX(-50%);background:#fff4ddee;border:2px solid #263454;border-radius:9px;padding:6px 10px;font-size:12px;font-weight:800;white-space:nowrap}
+#question .card{text-align:left}#question h2{text-align:center}
+.answers{display:grid;grid-template-columns:1fr 1fr;gap:8px}.answers button{text-align:left;margin:0;background:#fff}
+#feedback{font-weight:900;text-align:center;min-height:24px;color:#286c55}
+.small{font-size:12px;color:#64718a}
+@media(max-width:600px){.card{padding:15px}.answers{grid-template-columns:1fr 1fr}#progress{top:57px;font-size:11px}#holder{top:94px}#timer{font-size:16px}#hint{bottom:145px}}
+</style>
+</head>
+<body><div id="wrap">
+<canvas id="game" width="960" height="600"></canvas>
+<div id="hud">
+ <div class="pill" id="timer">05:00</div><div class="pill" id="holder">💣 CARTOON PROP: —</div><div class="pill" id="progress">SOAL 0/15</div>
+ <button id="pause">Ⅱ PAUSE</button><button id="action">OPER!</button>
+ <div id="joy"><div id="knob"></div></div><div id="hint">Gerak: WASD / panah • Dekati lawan lalu tekan OPER</div>
+</div>
+<div class="panel" id="menu"><div class="card">
+<h1>🥷 NINJA VS PIRATE 🏴‍☠️</h1><div class="sub">THE GOLD TRAIN CHALLENGE</div>
+<p>Petualangan pixel-art, kereta emas, dan tantangan <b>Kaidah Pencacahan</b> kelas XII!</p>
+<div class="row"><button id="play">▶ PLAY</button><button class="secondary" id="how">HOW TO PLAY</button><button class="pink" id="guide">MATHEMATICS GUIDE</button></div>
+<p class="small">This Game by Devina Najmi — 12.1</p>
+</div></div>
+<div class="panel" id="question" style="display:none"><div class="card">
+<h2>📚 MATH CHALLENGE</h2><div class="sub" id="qcount">SOAL 1/15</div><p id="qtext"></p><div class="answers" id="answers"></div><div id="feedback"></div><p class="small" id="explain"></p><div class="row"><button id="continue" style="display:none">LANJUTKAN ▶</button></div>
+</div></div>
+<div class="panel" id="pausePanel" style="display:none"><div class="card"><h1>PAUSED ⏸</h1><p>Tarik napas, atur strategi, lalu lanjutkan petualangan.</p><button id="resume">RESUME</button><button class="secondary" id="toMenu">MAIN MENU</button></div></div>
+<div class="panel" id="end" style="display:none"><div class="card"><h1 id="endTitle">YOU WIN!</h1><p id="endText"></p><h2 id="elementTitle"></h2><p id="elementDesc"></p><div class="row"><button id="again">PLAY AGAIN</button><button class="secondary" id="endMenu">MAIN MENU</button></div></div></div>
+</div>
+<script>
+(()=>{
+const c=document.getElementById('game'),ctx=c.getContext('2d');ctx.imageSmoothingEnabled=false;
+const $=id=>document.getElementById(id);
+const W=960,H=600,rand=(a,b)=>Math.random()*(b-a)+a;
+let state='menu',last=0,elapsed=0,timeLeft=300,holder=null,wrongFast=false,questionIndex=0,asked=new Set(),stun=0,element=null,skillUsed=false,trainFlash=0;
+const questions=[
+['Sebuah toko memiliki 4 jenis roti dan 3 jenis minuman. Banyak pilihan satu roti dan satu minuman adalah …',['7','12','14','16','24'],1,'Aturan perkalian: 4 × 3 = 12.'],
+['Dari kota A ke B ada 3 jalan, dan B ke C ada 4 jalan. Banyak rute A ke C melalui B adalah …',['7','9','12','16','24'],2,'Aturan perkalian: 3 × 4 = 12.'],
+['Nilai 5! adalah …',['20','60','100','120','240'],3,'5! = 5 × 4 × 3 × 2 × 1 = 120.'],
+['Banyak susunan 4 buku berbeda dalam satu baris adalah …',['12','16','20','24','32'],3,'Permutasi 4 benda: 4! = 24.'],
+['Dari 6 siswa dipilih ketua dan wakil. Banyak cara adalah …',['12','15','20','30','36'],3,'Jabatan berbeda, jadi 6P2 = 6 × 5 = 30.'],
+['Banyak cara memilih 2 anggota dari 5 orang adalah …',['5','10','15','20','25'],1,'Kombinasi 5C2 = 5!/(2!3!) = 10.'],
+['Banyak susunan huruf berbeda dari kata MAMA adalah …',['4','5','6','8','12'],2,'4!/(2! × 2!) = 6.'],
+['Kode terdiri dari 2 angka berbeda dari 1,2,3,4. Banyak kode adalah …',['8','10','12','16','24'],2,'Urutan penting: 4P2 = 4 × 3 = 12.'],
+['Seseorang memilih satu dari 5 topi atau satu dari 3 tas. Banyak pilihan adalah …',['8','15','2','5','3'],0,'Aturan penjumlahan: 5 + 3 = 8.'],
+['Dari 8 pemain dipilih 3 pemain tim. Banyak cara adalah …',['24','48','56','112','336'],2,'8C3 = 56.'],
+['Banyak bilangan 3 digit dari angka 1,2,3 tanpa pengulangan adalah …',['3','6','9','12','27'],1,'3! = 6 susunan.'],
+['Ada 2 pilihan jaket, 4 kaus, dan 3 celana. Banyak outfit adalah …',['9','12','18','24','36'],3,'2 × 4 × 3 = 24.'],
+['Banyak cara menyusun 5 orang melingkar adalah …',['24','60','120','240','720'],0,'Permutasi melingkar: (5−1)! = 24.'],
+['Dari 7 soal, siswa memilih 4 untuk dikerjakan. Banyak pilihan adalah …',['21','28','35','42','70'],2,'7C4 = 35.'],
+['PIN 3 digit memakai angka 0–9 dan angka boleh berulang. Banyak PIN adalah …',['30','90','100','900','1000'],4,'Setiap posisi punya 10 pilihan: 10 × 10 × 10 = 1000.']
+];
+let player={x:210,y:310,vx:0,vy:0,speed:190},pirate={x:740,y:310,vx:0,vy:0,speed:112};
+let trains=[{x:-160,y:245,v:210,w:155},{x:960,y:385,v:-185,w:155}];
+let keys={},joy={x:0,y:0},joyActive=false,particles=[];
+function reset(){state='playing';elapsed=0;timeLeft=300;holder=null;wrongFast=false;questionIndex=0;asked.clear();stun=0;element=null;skillUsed=false;trainFlash=0;player={x:210,y:310,vx:0,vy:0,speed:190};pirate={x:740,y:310,vx:0,vy:0,speed:112};trains=[{x:-160,y:245,v:210,w:155},{x:960,y:385,v:-185,w:155}];$('menu').style.display='none';$('end').style.display='none';$('question').style.display='none';$('pausePanel').style.display='none';$('hud').style.display='block';$('pause').textContent='Ⅱ PAUSE';updateHud();last=performance.now();requestAnimationFrame(loop)}
+function updateHud(){$('timer').textContent=formatTime(timeLeft);$('holder').textContent='🎁 PROP: '+(holder==='player'?'NINJA':holder==='pirate'?'PIRATE':'—');$('progress').textContent=`SOAL ${questionIndex}/${questions.length}`}
+function formatTime(t){let s=Math.max(0,Math.ceil(t));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+function drawPixelPerson(p,type){let x=Math.round(p.x),y=Math.round(p.y);ctx.save();ctx.translate(x,y);
+ // shadow
+ ctx.fillStyle='#31465a55';ctx.fillRect(-24,20,48,8);
+ if(type==='ninja'){
+ ctx.fillStyle='#171c2b';ctx.fillRect(-13,-27,26,37);ctx.fillRect(-17,-19,34,10);ctx.fillStyle='#090e1a';ctx.fillRect(-12,-38,24,16);ctx.fillRect(-17,-33,34,8);
+ ctx.fillStyle='#f6f0d9';ctx.fillRect(-8,-29,5,3);ctx.fillRect(4,-29,5,3);ctx.fillStyle='#27334b';ctx.fillRect(11,-20,5,27);
+ ctx.fillStyle='#343d55';ctx.fillRect(-13,8,10,16);ctx.fillRect(4,8,10,16);ctx.fillStyle='#9ba9b8';ctx.fillRect(11,-28,4,21);
+ }else{
+ ctx.fillStyle='#71452f';ctx.fillRect(-13,-25,26,33);ctx.fillStyle='#efc17c';ctx.fillRect(-9,-36,18,14);ctx.fillStyle='#49301f';ctx.fillRect(-16,-42,32,8);ctx.fillRect(-9,-52,18,12);
+ ctx.fillStyle='#222';ctx.fillRect(2,-32,9,10);ctx.fillStyle='#fff';ctx.fillRect(-7,-30,4,3);
+ ctx.fillStyle='#d7dce5';ctx.fillRect(-19,-18,4,25);ctx.fillRect(15,-18,4,25);ctx.fillStyle='#34415c';ctx.fillRect(-12,8,10,16);ctx.fillRect(3,8,10,16);
+ if(stun>0){ctx.fillStyle='#fff';ctx.font='16px sans-serif';ctx.fillText('✦',-22,-52);ctx.fillText('✦',12,-54);ctx.fillText('✦',0,-61)}
+ }
+ if(holder===type){ctx.fillStyle='#f06b6b';ctx.fillRect(-8,-68,16,12);ctx.fillStyle='#fff';ctx.fillRect(-5,-65,10,6);ctx.fillStyle='#ffd166';ctx.fillRect(-2,-64,4,4)}
+ ctx.restore();
+}
+function drawTrain(t){ctx.fillStyle='#4c5871';ctx.fillRect(t.x,t.y+23,t.w,8);ctx.fillStyle='#c77935';ctx.fillRect(t.x,t.y,t.w,25);ctx.fillStyle='#ffd166';ctx.fillRect(t.x+8,t.y+4,t.w-16,12);ctx.fillStyle='#8b542f';for(let i=0;i<4;i++){ctx.fillRect(t.x+12+i*34,t.y-7,23,9);ctx.fillStyle='#ffe58c';ctx.fillRect(t.x+16+i*34,t.y-4,7,3);ctx.fillStyle='#8b542f'}
+ ctx.fillStyle='#263454';ctx.fillRect(t.x+12,t.y+25,18,12);ctx.fillRect(t.x+t.w-30,t.y+25,18,12);ctx.fillStyle='#d9e4ed';ctx.fillRect(t.x+14,t.y+28,14,6);ctx.fillRect(t.x+t.w-28,t.y+28,14,6)}
+function draw(){ctx.clearRect(0,0,W,H);
+ let g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#9bdcf0');g.addColorStop(.63,'#d4edc4');g.addColorStop(1,'#e8c78e');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ // distant hills and clouds
+ ctx.fillStyle='#86c7ad';ctx.beginPath();ctx.moveTo(0,200);ctx.quadraticCurveTo(170,90,330,200);ctx.quadraticCurveTo(500,90,670,190);ctx.quadraticCurveTo(820,100,960,190);ctx.lineTo(960,450);ctx.lineTo(0,450);ctx.fill();
+ ctx.fillStyle='#fff5d9';[[100,90],[420,70],[780,110]].forEach(([x,y])=>{ctx.fillRect(x,y,55,13);ctx.fillRect(x+12,y-9,32,12)});
+ ctx.fillStyle='#d7b77e';ctx.fillRect(0,180,960,420);
+ // rails
+ [245,385].forEach(y=>{ctx.fillStyle='#6b7181';ctx.fillRect(0,y+24,960,8);ctx.fillStyle='#b5a07a';for(let x=0;x<960;x+=35)ctx.fillRect(x,y+19,7,18);ctx.fillStyle='#515b70';ctx.fillRect(0,y+8,960,4);ctx.fillRect(0,y+31,960,4)});
+ // arena boundary and decorations
+ ctx.fillStyle='#a1c98b';ctx.fillRect(0,440,960,160);for(let i=0;i<20;i++){let x=(i*83+22)%950;ctx.fillStyle=i%2?'#6fa77b':'#7db48a';ctx.fillRect(x,460+(i%3)*32,18,8);ctx.fillRect(x+5,452+(i%3)*32,8,8)}
+ trains.forEach(drawTrain);
+ // decorative treasure crates
+ ctx.fillStyle='#9a6038';ctx.fillRect(60,510,50,42);ctx.fillStyle='#e7b65c';ctx.fillRect(82,510,7,42);ctx.fillRect(60,527,50,6);
+ ctx.fillStyle='#9a6038';ctx.fillRect(840,495,55,45);ctx.fillStyle='#e7b65c';ctx.fillRect(864,495,7,45);ctx.fillRect(840,513,55,6);
+ drawPixelPerson(player,'ninja');drawPixelPerson(pirate,'pirate');
+ if(holder){ctx.fillStyle='#fff1b9';ctx.fillRect(holder==='player'?player.x-10:pirate.x-10,holder==='player'?player.y-82:pirate.y-82,20,8)}
+ if(trainFlash>0){ctx.fillStyle='#fff';ctx.globalAlpha=Math.min(.8,trainFlash);ctx.fillRect(0,0,W,H);ctx.globalAlpha=1}
+ particles.forEach(p=>{ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,5,5)});
+ ctx.fillStyle='#263454';ctx.font='bold 13px system-ui';ctx.fillText('GOLD TRAIN LINE',18,225);ctx.fillText('GOLD TRAIN LINE',18,365);
+}
+function moveToward(a,b,dt,speed){let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1;a.vx=dx/d*speed;a.vy=dy/d*speed;a.x+=a.vx*dt;a.y+=a.vy*dt;a.y=Math.max(205,Math.min(425,a.y))}
+function loop(now){if(state!=='playing')return;let dt=Math.min(.04,(now-last)/1000||0);last=now;elapsed+=dt;
+ let dx=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0)+joy.x,dy=(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.w?1:0)+joy.y;let len=Math.hypot(dx,dy)||1;if(len>1){dx/=len;dy/=len}
+ player.x+=dx*player.speed*dt;player.y+=dy*player.speed*dt;player.x=Math.max(30,Math.min(930,player.x));player.y=Math.max(205,Math.min(425,player.y));
+ if(stun>0)stun-=dt;else if(holder==='pirate')moveToward(pirate,player,dt,pirate.speed*1.25);else{let target=holder==='player'?player:{x:player.x,y:player.y};moveToward(pirate,target,dt,pirate.speed)}
+ pirate.x=Math.max(30,Math.min(930,pirate.x));
+ trains.forEach(t=>{t.x+=t.v*dt;if(t.v>0&&t.x>1000)t.x=-190;if(t.v<0&&t.x<-190)t.x=1000});
+ // collisions
+ for(const t of trains){let inLane=Math.abs((t.y+12)-player.y)<40&&player.x>t.x-15&&player.x<t.x+t.w+15;if(inLane&&holder===null&&state==='playing'&&!asked.has('trigger')){asked.add('trigger');trainFlash=.25;openQuestion()}
+ let pirateHit=Math.abs((t.y+12)-pirate.y)<36&&pirate.x>t.x-15&&pirate.x<t.x+t.w+15;if(pirateHit&&stun<=0){stun=7;pirate.x=Math.min(920,pirate.x+45);burst(pirate.x,pirate.y-35,'#fff1a8',7)}}
+ if(holder){timeLeft-=dt*(holder==='player'&&wrongFast?2:1);if(timeLeft<=0){timeLeft=0;finish(holder==='pirate')}}
+ if(holder && Math.hypot(player.x-pirate.x,player.y-pirate.y)<35){holder = holder==='player'?'pirate':'player';}
+ if(trainFlash>0)trainFlash-=dt;particles.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt});particles=particles.filter(p=>p.life>0);
+ updateHud();draw();requestAnimationFrame(loop)}
+function burst(x,y,color,n){for(let i=0;i<n;i++)particles.push({x,y,vx:rand(-80,80),vy:rand(-90,30),life:.7,color})}
+function openQuestion(){state='question';$('question').style.display='flex';$('qcount').textContent=`SOAL ${questionIndex+1}/${questions.length}`;let q=questions[questionIndex%questions.length];$('qtext').textContent=q[0];$('answers').innerHTML='';$('feedback').textContent='';$('explain').textContent='';$('continue').style.display='none';q[1].forEach((a,i)=>{let b=document.createElement('button');b.textContent=String.fromCharCode(65+i)+'. '+a;b.onclick=()=>answer(i);$('answers').appendChild(b)})}
+function answer(i){let q=questions[questionIndex%questions.length],correct=i===q[2];[...$('answers').children].forEach((b,j)=>{b.disabled=true;if(j===q[2])b.style.background='#b8efc9';else if(j===i)b.style.background='#ffc1c1'});$('feedback').textContent=correct?'✓ BENAR! Good job!':'✕ Belum tepat. Timer bergerak 2× saat prop kamu pegang!';$('explain').textContent=q[3];if(!correct)wrongFast=true;questionIndex++;$('continue').style.display='inline-block'}
+$('continue').onclick=()=>{$('question').style.display='none';holder='player';state='playing';updateHud();last=performance.now();requestAnimationFrame(loop)};
+function finish(win){state='end';$('hud').style.display='none';$('end').style.display='flex';$('endTitle').textContent=win?'YOU WIN! 🏆':'GAME OVER 💫';$('endText').textContent=win?'Pirate memegang prop saat waktunya habis. Kamu berhasil menyelesaikan tantangan!':'Waktu habis saat ninja memegang prop. Coba strategi dan jawab soal dengan lebih teliti!';if(win){element=['WATER 💧','WIND 🌪️','EARTH 🌱'][Math.floor(Math.random()*3)];$('elementTitle').textContent='ELEMENT UNLOCKED: '+element;$('elementDesc').textContent=element.startsWith('WATER')?'Genangan air membuat pirate terpeleset selama 3 detik.':element.startsWith('WIND')?'Pusaran angin dapat mengoper prop dari jarak tertentu.':'Gundukan batu menahan pirate selama 3 detik.'}else{$('elementTitle').textContent='';$('elementDesc').textContent=''} }
+function pause(){if(state==='playing'){state='paused';$('pausePanel').style.display='flex'}else if(state==='paused'){state='playing';$('pausePanel').style.display='none';last=performance.now();requestAnimationFrame(loop)}}
+$('play').onclick=reset;$('pause').onclick=pause;$('resume').onclick=pause;$('continue').onclick=$('continue').onclick;$('again').onclick=reset;$('toMenu').onclick=$('endMenu').onclick=()=>{state='menu';$('pausePanel').style.display='none';$('end').style.display='none';$('hud').style.display='none';$('menu').style.display='flex'};
+$('how').onclick=()=>alert('Gerakkan ninja dengan WASD/panah atau joystick. Saat berdekatan dengan pirate, tekan OPER. Hindari kereta emas! Jika menyentuh kereta, jawab soal matematika. Prop berpindah otomatis saat kalian bersentuhan.');
+$('guide').onclick=()=>alert('Kaidah pencacahan: aturan penjumlahan untuk pilihan “atau”; aturan perkalian untuk pilihan bertahap “dan”; permutasi memperhatikan urutan; kombinasi tidak memperhatikan urutan; faktorial n! = n×(n−1)×…×1.');
+$('action').onclick=()=>{if(state==='playing'&&holder&&Math.hypot(player.x-pirate.x,player.y-pirate.y)<100){holder=holder==='player'?'pirate':'player';burst((player.x+pirate.x)/2,(player.y+pirate.y)/2,'#ffd166',10);updateHud()}else if(state==='playing'&&element&&!skillUsed){skillUsed=true; if(element.startsWith('WIND')){holder='pirate';}else{stun=3;} }};
+window.addEventListener('keydown',e=>{keys[e.key]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(e.key==='Escape')pause()});window.addEventListener('keyup',e=>keys[e.key]=false);
+const joyEl=$('joy'),knob=$('knob');function joyMove(e){let r=joyEl.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=(e.clientX-cx)/(r.width/2),dy=(e.clientY-cy)/(r.height/2),d=Math.hypot(dx,dy)||1;if(d>1){dx/=d;dy/=d}joy.x=dx;joy.y=dy;knob.style.left=(33+dx*30)+'px';knob.style.top=(33+dy*30)+'px'}
+joyEl.addEventListener('pointerdown',e=>{joyActive=true;joyEl.setPointerCapture(e.pointerId);joyMove(e)});joyEl.addEventListener('pointermove',e=>{if(joyActive)joyMove(e)});function joyEnd(){joyActive=false;joy.x=joy.y=0;knob.style.left='33px';knob.style.top='33px'}joyEl.addEventListener('pointerup',joyEnd);joyEl.addEventListener('pointercancel',joyEnd);
+draw();
+})();
+</script></body></html>
